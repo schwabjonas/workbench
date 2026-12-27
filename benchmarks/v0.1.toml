@@ -1,0 +1,17 @@
+# A frozen list of tasks and their versions.
+#
+# Scores are only comparable within one benchmark version. If a task's prompt,
+# grader, lockfile or image changes, raise that task's version and release a
+# new benchmark version rather than editing this file.
+
+version = "0.1"
+status = "draft"            # draft until every listed task passes `bench check`
+released = ""               # ISO date, set on release
+
+# Report the pass rate beside this number, always.
+trials_per_task = 5
+
+[[tasks]]
+id = "httpx-auth-flow"
+version = "1.0"
+skill_tested = "follows unwritten codebase conventions"
