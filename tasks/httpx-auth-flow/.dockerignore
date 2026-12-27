@@ -1,0 +1,6 @@
+# Keep the answer out of the agent's image. `bench build` checks the result.
+solution.patch
+grader/
+checks/
+notes.md
+task.toml
