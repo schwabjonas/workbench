@@ -6,9 +6,11 @@ Each task is a pinned open-source codebase, a prompt, a reference solution and
 a grader. The shared code in `bench/` runs any task without modification:
 everything task-specific lives in that task's `task.toml`.
 
-> **Status:** day 1 of 3. The runner, template and first task image work.
-> The automatic checker (`bench check`) and the report (`bench report`) are not
-> written yet, and no trials have been read. Scores here are not yet meaningful.
+> **Status:** day 1 of 3 done, part of day 2 done. The template, task image,
+> grading and the checker work. The agent-execution half of the runner has not
+> been exercised yet, `tasks/httpx-auth-flow` still has a placeholder prompt
+> and no reference solution, `bench report` is not written, and no transcripts
+> have been read. Nothing here is a measurement yet.
 
 ## Layout
 
@@ -61,7 +63,40 @@ bench run <task-id> --prompt <file>   # try a different prompt; recorded as an
                                       # experiment, never as a trial
 bench grade <task-id>            # grade the untouched codebase
 bench grade <task-id> --patch tasks/<task-id>/solution.patch
+bench check <task-id>            # grade every declared submission, compare
+bench check <task-id> --jobs 4   # ...in parallel, one container each
 ```
+
+### Checking a grader
+
+A grader is only trustworthy if it can tell apart submissions whose correct
+grade is already known. Each task declares those in
+`checks/expectations.toml`, and `bench check` grades every one in a fresh
+container:
+
+| Submission | Expected |
+| --- | --- |
+| untouched codebase | fails |
+| reference solution | full marks |
+| a correct solution written a different way | full marks |
+| a shortcut, such as hard-coded answers | fails |
+| one submission graded 5 times | same score each time |
+
+The expectations live with the task, not in `bench/`, so a task can add its own
+cases without touching the shared code. `repeat = 5` on a submission is the
+determinism check.
+
+## Tests
+
+The toolkit's own tests cover the parts that fail silently — `task.toml`
+validation, the expectations file, the judging rules and the JUnit scorer:
+
+```sh
+uv pip install -e '.[dev]' && pytest
+```
+
+Anything needing a container is exercised by `bench check` against a real task
+instead.
 
 `bench build` searches the built image for `solution.patch`, `grader/` and
 `checks/` and fails if it finds them, rather than trusting `.dockerignore`.

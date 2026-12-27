@@ -11,7 +11,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import config, credentials, dockerlib, grading, images, newtask, runner
+from . import check, config, credentials, dockerlib, grading, images, newtask, runner
 from .paths import RUNS_DIR, list_task_ids
 
 
@@ -65,6 +65,11 @@ def cmd_validate(args: argparse.Namespace) -> int:
             problems.append("missing grader/")
         elif not (cfg.grader_dir / cfg.grading.entrypoint).is_file():
             problems.append(f"missing grader/{cfg.grading.entrypoint}")
+
+        try:
+            check.load_expectations(cfg)
+        except config.ConfigError as exc:
+            problems.append(str(exc).replace(str(cfg.dir) + "/", ""))
 
         if problems:
             print(f"FAIL {task_id}: " + "; ".join(problems))
@@ -146,6 +151,18 @@ def cmd_grade(args: argparse.Namespace) -> int:
     return 0 if result.passed else 2
 
 
+def cmd_check(args: argparse.Namespace) -> int:
+    dockerlib.require_daemon()
+    cfg = _resolve(args.task_id)
+    images.build_task_image(cfg)
+
+    out_dir = Path(args.out) if args.out else RUNS_DIR / cfg.id / "_check"
+    results = check.run_check(cfg, out_dir=out_dir, jobs=args.jobs, only=args.only)
+    print(check.format_report(cfg, results))
+    print(f"\nlogs and score files: {out_dir}")
+    return 0 if all(r.ok for r in results) else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="bench",
@@ -191,6 +208,21 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_grade.add_argument("--out", help="directory for score and log output")
     p_grade.set_defaults(func=cmd_grade)
+
+    p_check = sub.add_parser(
+        "check",
+        help="grade every declared submission and compare with its expectation",
+    )
+    p_check.add_argument("task_id")
+    p_check.add_argument(
+        "--jobs",
+        type=int,
+        default=1,
+        help="grade this many submissions at once (each needs its own container)",
+    )
+    p_check.add_argument("--only", help="check a single submission by name")
+    p_check.add_argument("--out", help="directory for score and log output")
+    p_check.set_defaults(func=cmd_check)
 
     return parser
 

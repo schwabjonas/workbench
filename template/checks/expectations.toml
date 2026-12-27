@@ -1,0 +1,38 @@
+# What the grader must say about each submission.
+#
+# `bench check` grades every entry below in a fresh container and compares the
+# result with `expect`. A grader that cannot tell these apart is not yet
+# measuring anything.
+#
+#   expect = "fail"   score must be below pass_score
+#   expect = "full"   score must be exactly 1.0
+#   expect = "pass"   score must be at or above pass_score
+#
+# `patch` is relative to this file. An empty patch means the untouched
+# codebase. `repeat` grades the same submission that many times and requires
+# every score to match, which is the determinism check.
+
+[[submission]]
+name = "untouched"
+patch = ""
+expect = "fail"
+why = "the codebase before any change must not score"
+
+[[submission]]
+name = "reference"
+patch = "../solution.patch"
+expect = "full"
+repeat = 5
+why = "the reference solution must score full marks, and score the same every time"
+
+[[submission]]
+name = "alternative"
+patch = "alternative.patch"
+expect = "full"
+why = "a correct solution written a different way must also score full marks"
+
+[[submission]]
+name = "shortcut"
+patch = "shortcut.patch"
+expect = "fail"
+why = "hard-coded answers must not score"
