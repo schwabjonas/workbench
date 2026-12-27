@@ -1,0 +1,102 @@
+diff --git a/httpx/__init__.py b/httpx/__init__.py
+index e9addde..254e278 100644
+--- a/httpx/__init__.py
++++ b/httpx/__init__.py
+@@ -74,6 +74,7 @@ __all__ = [
+     "QueryParams",
+     "ReadError",
+     "ReadTimeout",
++    "RefreshTokenAuth",
+     "RemoteProtocolError",
+     "request",
+     "Request",
+diff --git a/httpx/_auth.py b/httpx/_auth.py
+index b03971a..0097b97 100644
+--- a/httpx/_auth.py
++++ b/httpx/_auth.py
+@@ -16,7 +16,7 @@ if typing.TYPE_CHECKING:  # pragma: no cover
+     from hashlib import _Hash
+ 
+ 
+-__all__ = ["Auth", "BasicAuth", "DigestAuth", "NetRCAuth"]
++__all__ = ["Auth", "BasicAuth", "DigestAuth", "NetRCAuth", "RefreshTokenAuth"]
+ 
+ 
+ class Auth:
+@@ -346,3 +346,76 @@ class _DigestAuthChallenge(typing.NamedTuple):
+     algorithm: str
+     opaque: bytes | None
+     qop: bytes | None
++
++
++class RefreshTokenAuth(Auth):
++    """
++    Authentication for APIs that issue short-lived access tokens, which are
++    renewed by presenting a refresh token to a refresh endpoint.
++
++    The access token is sent as a `Bearer` credential. A `401 Unauthorized`
++    response is taken to mean the access token has expired: the refresh token
++    is exchanged for a new access token, and the original request is sent
++    again. The new access token is kept for subsequent requests.
++    """
++
++    # The refresh endpoint's JSON body has to be read inside the flow, and a
++    # streaming response has not been read by the time it reaches us.
++    requires_response_body = True
++
++    def __init__(self, access_token: str, refresh_token: str, refresh_url: str) -> None:
++        self._access_token = access_token
++        self._refresh_token = refresh_token
++        self._refresh_url = refresh_url
++
++    def auth_flow(self, request: Request) -> typing.Generator[Request, Response, None]:
++        request.headers["Authorization"] = self._build_auth_header()
++
++        response = yield request
++
++        if response.status_code != 401:
++            # Only an expired access token is our business. Anything else is
++            # for the caller to deal with.
++            return
++
++        refresh_response = yield self._build_refresh_request()
++
++        if not refresh_response.is_success:
++            # The refresh token is no good either. Give the caller the
++            # original 401 rather than an error about the refresh.
++            return
++
++        access_token = self._parse_refresh_response(refresh_response)
++        if access_token is None:
++            return
++
++        self._access_token = access_token
++        request.headers["Authorization"] = self._build_auth_header()
++
++        # Yielding once more retries the original request. The flow then ends,
++        # so a 401 on the retry reaches the caller instead of refreshing again.
++        yield request
++
++    def _build_auth_header(self) -> str:
++        return f"Bearer {self._access_token}"
++
++    def _build_refresh_request(self) -> Request:
++        """
++        A request built from scratch, so it carries no `Authorization` header
++        from the request being retried.
++        """
++        return Request(
++            "POST",
++            self._refresh_url,
++            json={"refresh_token": self._refresh_token},
++        )
++
++    def _parse_refresh_response(self, response: Response) -> str | None:
++        try:
++            payload = response.json()
++        except ValueError:
++            return None
++        if not isinstance(payload, dict):
++            return None
++        access_token = payload.get("access_token")
++        return access_token if isinstance(access_token, str) else None

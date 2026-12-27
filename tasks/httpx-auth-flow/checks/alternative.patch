@@ -1,0 +1,99 @@
+diff --git a/httpx/__init__.py b/httpx/__init__.py
+index e9addde..254e278 100644
+--- a/httpx/__init__.py
++++ b/httpx/__init__.py
+@@ -74,6 +74,7 @@ __all__ = [
+     "QueryParams",
+     "ReadError",
+     "ReadTimeout",
++    "RefreshTokenAuth",
+     "RemoteProtocolError",
+     "request",
+     "Request",
+diff --git a/httpx/_auth.py b/httpx/_auth.py
+index b03971a..b54063f 100644
+--- a/httpx/_auth.py
++++ b/httpx/_auth.py
+@@ -16,7 +16,7 @@ if typing.TYPE_CHECKING:  # pragma: no cover
+     from hashlib import _Hash
+ 
+ 
+-__all__ = ["Auth", "BasicAuth", "DigestAuth", "NetRCAuth"]
++__all__ = ["Auth", "BasicAuth", "DigestAuth", "NetRCAuth", "RefreshTokenAuth"]
+ 
+ 
+ class Auth:
+@@ -172,6 +172,73 @@ class NetRCAuth(Auth):
+         return f"Basic {token}"
+ 
+ 
++class RefreshTokenAuth(Auth):
++    """
++    Sends an access token as a Bearer credential, renewing it with a refresh
++    token when the server reports that it has expired.
++    """
++
++    def __init__(self, access_token: str, refresh_token: str, refresh_url: str) -> None:
++        self.access_token = access_token
++        self.refresh_token = refresh_token
++        self.refresh_url = refresh_url
++
++    def sync_auth_flow(
++        self, request: Request
++    ) -> typing.Generator[Request, Response, None]:
++        request.headers["Authorization"] = f"Bearer {self.access_token}"
++        response = yield request
++
++        if response.status_code != 401:
++            return
++
++        refresh_response = yield self._refresh_request()
++        refresh_response.read()
++        if not self._adopt(refresh_response):
++            return
++
++        request.headers["Authorization"] = f"Bearer {self.access_token}"
++        yield request
++
++    async def async_auth_flow(
++        self, request: Request
++    ) -> typing.AsyncGenerator[Request, Response]:
++        request.headers["Authorization"] = f"Bearer {self.access_token}"
++        response = yield request
++
++        if response.status_code != 401:
++            return
++
++        refresh_response = yield self._refresh_request()
++        await refresh_response.aread()
++        if not self._adopt(refresh_response):
++            return
++
++        request.headers["Authorization"] = f"Bearer {self.access_token}"
++        yield request
++
++    def _refresh_request(self) -> Request:
++        return Request(
++            "POST", self.refresh_url, json={"refresh_token": self.refresh_token}
++        )
++
++    def _adopt(self, response: Response) -> bool:
++        """Takes the new access token from a refresh response, if there is one."""
++        if not response.is_success:
++            return False
++        try:
++            payload = response.json()
++        except ValueError:
++            return False
++        if not isinstance(payload, dict):
++            return False
++        token = payload.get("access_token")
++        if not isinstance(token, str):
++            return False
++        self.access_token = token
++        return True
++
++
+ class DigestAuth(Auth):
+     _ALGORITHM_TO_HASH_FUNCTION: dict[str, typing.Callable[[bytes], _Hash]] = {
+         "MD5": hashlib.md5,

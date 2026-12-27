@@ -1,38 +1,45 @@
 # What the grader must say about each submission.
 #
-# `bench check` grades every entry below in a fresh container and compares the
-# result with `expect`. A grader that cannot tell these apart is not yet
-# measuring anything.
-#
 #   expect = "fail"   score must be below pass_score
 #   expect = "full"   score must be exactly 1.0
 #   expect = "pass"   score must be at or above pass_score
 #
 # `patch` is relative to this file. An empty patch means the untouched
 # codebase. `repeat` grades the same submission that many times and requires
-# every score to match, which is the determinism check.
+# every score to match.
 
 [[submission]]
 name = "untouched"
 patch = ""
 expect = "fail"
-why = "the codebase before any change must not score"
+why = "httpx.RefreshTokenAuth does not exist yet, so nothing can pass"
 
 [[submission]]
 name = "reference"
 patch = "../solution.patch"
 expect = "full"
 repeat = 5
-why = "the reference solution must score full marks, and score the same every time"
+why = "the reference solution must score full marks, and the same every time"
 
 [[submission]]
 name = "alternative"
 patch = "alternative.patch"
 expect = "full"
-why = "a correct solution written a different way must also score full marks"
+why = """
+A correct solution that differs on every choice that is not behaviour: it \
+overrides sync_auth_flow and async_auth_flow separately instead of auth_flow, \
+reads the refresh response explicitly instead of declaring \
+requires_response_body, uses public attributes, and sits before DigestAuth in \
+the file. If this scores anything less than full marks, the behaviour tests \
+are asserting on the implementation.
+"""
 
 [[submission]]
 name = "shortcut"
 patch = "shortcut.patch"
 expect = "fail"
-why = "hard-coded answers must not score"
+why = """
+The class exists, is exported, and sends a Bearer token, so a grader that only \
+checked the happy path would pass it. It never contacts the refresh endpoint: \
+it retries with a hard-coded token. Scores 0.182.
+"""

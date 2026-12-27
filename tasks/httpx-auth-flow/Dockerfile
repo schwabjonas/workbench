@@ -40,8 +40,14 @@ ENV PYTEST_ADDOPTS="--deselect tests/test_timeouts.py::test_write_timeout[trio]"
 
 # Build artifacts must not show up in the agent's diff. info/exclude is
 # untracked, so adding to it leaves no trace in the working tree.
+#
+# "/test" is not ours: tests/test_config.py sets SSLKEYLOGFILE to the relative
+# path "test", so OpenSSL drops a keylog file of that name in the repo root
+# whenever the suite runs. The prompt tells the agent to run the suite, so
+# without this every submission would carry that file. Anchored with a leading
+# slash so it only covers the repo root, never a nested path.
 RUN printf '%s\n' 'venv/' '*.egg-info/' '.pytest_cache/' '.coverage' \
-        '__pycache__/' '.mypy_cache/' >> .git/info/exclude \
+        '__pycache__/' '.mypy_cache/' '/test' >> .git/info/exclude \
     && git add -A \
     && git commit -q --allow-empty -m "workbench: pinned environment" \
     && git status --porcelain | tee /tmp/dirty && [ ! -s /tmp/dirty ]

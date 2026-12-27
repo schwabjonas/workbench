@@ -67,12 +67,53 @@ def summarise(report: Path) -> dict[str, object]:
     }
 
 
+def gate(report: Path) -> dict[str, object] | None:
+    """Check a regression report. Returns a zero result if it did not hold.
+
+    Used for the project's own suite: a submission that adds the wanted
+    behaviour by breaking something else has not solved the task, so the
+    behaviour score is irrelevant and the result is zero.
+    """
+    summary = summarise(report)
+    details = summary["details"]
+    assert isinstance(details, dict)
+
+    if summary["score"] == 1.0:
+        return None
+    return {
+        "score": 0.0,
+        "details": {
+            "error": "the project's own test suite does not pass",
+            "gate": details,
+        },
+    }
+
+
 def main() -> int:
-    if len(sys.argv) != 3:
-        print("usage: score_from_junit.py <report.xml> <score.json>", file=sys.stderr)
+    args = sys.argv[1:]
+    gate_report: Path | None = None
+    if "--gate" in args:
+        index = args.index("--gate")
+        try:
+            gate_report = Path(args[index + 1])
+        except IndexError:
+            print("--gate needs a report path", file=sys.stderr)
+            return 2
+        del args[index : index + 2]
+
+    if len(args) != 2:
+        print(
+            "usage: score_from_junit.py <report.xml> <score.json> "
+            "[--gate <regression.xml>]",
+            file=sys.stderr,
+        )
         return 2
-    report, out = Path(sys.argv[1]), Path(sys.argv[2])
-    payload = summarise(report)
+
+    report, out = Path(args[0]), Path(args[1])
+    payload = gate(gate_report) if gate_report is not None else None
+    if payload is None:
+        payload = summarise(report)
+
     out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(payload, indent=2))
     return 0
