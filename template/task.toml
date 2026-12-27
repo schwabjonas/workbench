@@ -1,0 +1,29 @@
+# Every setting the shared code reads. `bench` never hardcodes a task name or
+# path, so adding a task means filling this in - not editing bench/.
+
+id = "template"                            # set by `bench new`; must match the folder
+version = "1.0"                            # raise this whenever the prompt, grader or image changes
+skill_tested = "follows codebase conventions"
+
+source_repo = "https://github.com/owner/project"
+source_commit = "0000000000000000000000000000000000000000"  # full 40-character hash
+source_license = "MIT"
+
+time_limit_minutes = 30
+pass_score = 1.0                           # score at or above this counts as a pass
+
+[agent]
+kind = "claude-code"
+model = "claude-opus-5"
+max_turns = 150
+
+[image]
+workdir = "/workspace"
+user = "agent"
+# Never copied into the image the agent sees. `bench build` verifies this by
+# searching the built image, not by trusting .dockerignore.
+secret_paths = ["solution.patch", "grader", "checks", "notes.md"]
+
+[grading]
+entrypoint = "run.sh"                      # run with cwd=/grader, must write $SCORE_PATH
+timeout_minutes = 20
