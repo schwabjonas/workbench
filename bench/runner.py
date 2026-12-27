@@ -93,6 +93,7 @@ def run_trial(
     *,
     rebuild: bool = False,
     skip_grading: bool = False,
+    prompt_override: Path | None = None,
     runs_root: Path = RUNS_DIR,
 ) -> RunRecord:
     docker_version = dockerlib.require_daemon()
@@ -107,12 +108,15 @@ def run_trial(
             + "\nCheck the task's .dockerignore and Dockerfile."
         )
 
-    if not cfg.prompt_path.is_file():
-        raise FileNotFoundError(f"no prompt at {cfg.prompt_path}")
+    # An overridden prompt is for exploring a task idea. It is recorded in
+    # run.json so such a run can never be counted as a trial of the task.
+    prompt_source = prompt_override or cfg.prompt_path
+    if not prompt_source.is_file():
+        raise FileNotFoundError(f"no prompt at {prompt_source}")
 
     run_id, run_dir = new_run_dir(cfg, root=runs_root)
     prompt_copy = run_dir / "prompt.md"
-    prompt_copy.write_bytes(cfg.prompt_path.read_bytes())
+    prompt_copy.write_bytes(prompt_source.read_bytes())
 
     transcript = run_dir / "transcript.jsonl"
     stderr_log = run_dir / "agent.stderr.log"
@@ -132,7 +136,7 @@ def run_trial(
     try:
         dockerlib.start(container)
         agent_version = _agent_version(cfg, container)
-        dockerlib.copy_in(container, cfg.prompt_path, PROMPT_PATH)
+        dockerlib.copy_in(container, prompt_source, PROMPT_PATH)
 
         started = time.monotonic()
         started_at = datetime.now(UTC).isoformat()
@@ -186,6 +190,10 @@ def run_trial(
         "started_at": started_at,
         "finished_at": datetime.now(UTC).isoformat(),
         "task": cfg.identity(),
+        # False means the prompt came from somewhere other than the task, so
+        # this run is an experiment and not a trial of task_version.
+        "is_trial": prompt_override is None,
+        "prompt_source": str(prompt_source),
         "agent": {
             "kind": cfg.agent.kind,
             "version": agent_version if status != "setup_failure" else None,

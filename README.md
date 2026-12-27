@@ -57,6 +57,8 @@ bench new <task-id>              # create a task folder from template/
 bench build <task-id>            # build the agent's image, then check for leaks
 bench run <task-id>              # one trial: agent, transcript, patch, score
 bench run <task-id> --no-grade   # run the agent only, for exploring an idea
+bench run <task-id> --prompt <file>   # try a different prompt; recorded as an
+                                      # experiment, never as a trial
 bench grade <task-id>            # grade the untouched codebase
 bench grade <task-id> --patch tasks/<task-id>/solution.patch
 ```

@@ -97,6 +97,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             cfg,
             rebuild=args.rebuild,
             skip_grading=args.no_grade,
+            prompt_override=Path(args.prompt) if args.prompt else None,
         )
     except credentials.MissingCredential as exc:
         raise SystemExit(f"error: {exc}") from exc
@@ -175,6 +176,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-grade",
         action="store_true",
         help="run the agent but skip grading (for exploring a task idea)",
+    )
+    p_run.add_argument(
+        "--prompt",
+        help="use this prompt instead of the task's; the run is recorded as an "
+        "experiment, not a trial",
     )
     p_run.set_defaults(func=cmd_run)
 
