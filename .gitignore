@@ -1,0 +1,19 @@
+# Credentials. Never commit the agent's token.
+.env
+
+# Run artifacts are large and machine-specific. Scores are committed
+# deliberately via `bench report`, not by accident.
+runs/*
+!runs/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.ruff_cache/
+.pytest_cache/
+
+# macOS
+.DS_Store
