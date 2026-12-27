@@ -6,11 +6,12 @@ Each task is a pinned open-source codebase, a prompt, a reference solution and
 a grader. The shared code in `bench/` runs any task without modification:
 everything task-specific lives in that task's `task.toml`.
 
-> **Status:** day 1 of 3 done, part of day 2 done. The template, task image,
-> grading and the checker work. The agent-execution half of the runner has not
-> been exercised yet, `tasks/httpx-auth-flow` still has a placeholder prompt
-> and no reference solution, `bench report` is not written, and no transcripts
-> have been read. Nothing here is a measurement yet.
+> **Status:** the shared toolkit is complete — template, images, runner,
+> grading, checker and report. What is missing is the task content and the
+> evidence: the agent-execution half of the runner has not been exercised
+> against a real credential, `tasks/httpx-auth-flow` still has a placeholder
+> prompt and no reference solution, and no transcripts have been read.
+> Nothing here is a measurement yet.
 
 ## Layout
 
@@ -65,7 +66,32 @@ bench grade <task-id>            # grade the untouched codebase
 bench grade <task-id> --patch tasks/<task-id>/solution.patch
 bench check <task-id>            # grade every declared submission, compare
 bench check <task-id> --jobs 4   # ...in parallel, one container each
+bench report                     # pass rate, trials, cost and time per task
+bench report --benchmark v0.1    # ...and flag runs outside that manifest
 ```
+
+### Reading a report
+
+Runs are grouped by task version **and** model. A score from one task version
+is not comparable with a score from another, and a rate that silently pooled
+two models would be worse than no number at all.
+
+Three kinds of run are excluded from the denominator, and each is counted and
+shown rather than quietly dropped:
+
+* **experiments**, where the prompt did not come from the task,
+* **setup failures**, where the container or grader broke rather than the
+  agent — the plan says to fix those and discard the run,
+* **ungraded** runs from `--no-grade`.
+
+The report also flags what the trial count alone will not tell you: trials that
+span more than one agent version, trials that hit the time limit, and the two
+difficulty signals — all trials passing means the task is probably too easy,
+all failing means to look for a task fault before blaming the agent.
+
+Cost that was never reported shows as `-`, not `$0.00`. Subscription auth
+usually reports no cost, and averaging absent as zero would understate what a
+benchmark run actually costs.
 
 ### Checking a grader
 

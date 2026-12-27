@@ -11,8 +11,18 @@ import json
 import sys
 from pathlib import Path
 
-from . import check, config, credentials, dockerlib, grading, images, newtask, runner
-from .paths import RUNS_DIR, list_task_ids
+from . import (
+    check,
+    config,
+    credentials,
+    dockerlib,
+    grading,
+    images,
+    newtask,
+    report,
+    runner,
+)
+from .paths import BENCHMARKS_DIR, RUNS_DIR, list_task_ids
 
 
 def _resolve(task_id: str) -> config.TaskConfig:
@@ -163,6 +173,35 @@ def cmd_check(args: argparse.Namespace) -> int:
     return 0 if all(r.ok for r in results) else 1
 
 
+def cmd_report(args: argparse.Namespace) -> int:
+    runs = report.load_runs(Path(args.runs) if args.runs else RUNS_DIR)
+    if args.task_id:
+        runs = [r for r in runs if r.task_id == args.task_id]
+
+    groups = report.aggregate(runs)
+
+    manifest: dict[str, str] | None = None
+    manifest_name = ""
+    if args.benchmark:
+        path = Path(args.benchmark)
+        if not path.is_file():
+            path = BENCHMARKS_DIR / args.benchmark
+        if not path.is_file():
+            raise SystemExit(f"error: no benchmark manifest at {args.benchmark}")
+        manifest = report.load_benchmark(path)
+        manifest_name = path.stem
+
+    if args.json:
+        print(report.to_json(groups))
+    else:
+        print(
+            report.format_report(
+                groups, benchmark=manifest, benchmark_name=manifest_name
+            )
+        )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="bench",
@@ -223,6 +262,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_check.add_argument("--only", help="check a single submission by name")
     p_check.add_argument("--out", help="directory for score and log output")
     p_check.set_defaults(func=cmd_check)
+
+    p_report = sub.add_parser(
+        "report", help="pass rate, trials, cost and time for each task"
+    )
+    p_report.add_argument("task_id", nargs="?", help="limit to one task")
+    p_report.add_argument(
+        "--benchmark",
+        help="a manifest in benchmarks/, to flag runs that are not part of it",
+    )
+    p_report.add_argument("--runs", help="read runs from this directory")
+    p_report.add_argument("--json", action="store_true")
+    p_report.set_defaults(func=cmd_report)
 
     return parser
 
