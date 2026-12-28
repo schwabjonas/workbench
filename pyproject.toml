@@ -2,6 +2,8 @@
 name = "workbench"
 version = "0.1.0.dev0"
 description = "Toolkit for authoring AI coding tasks and running them as a benchmark"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = []
 

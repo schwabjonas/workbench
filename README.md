@@ -6,12 +6,20 @@ Each task is a pinned open-source codebase, a prompt, a reference solution and
 a grader. The shared code in `bench/` runs any task without modification:
 everything task-specific lives in that task's `task.toml`.
 
+The write-up on why this exists and what building it revealed is
+**[Grading the grader](docs/building-a-coding-benchmark.md)**.
+
 > **Status:** the shared toolkit is complete — template, images, runner,
-> grading, checker and report. What is missing is the task content and the
-> evidence: the agent-execution half of the runner has not been exercised
-> against a real credential, `tasks/httpx-auth-flow` still has a placeholder
-> prompt and no reference solution, and no transcripts have been read.
-> Nothing here is a measurement yet.
+> grading, checker and report. `tasks/httpx-auth-flow` is finished and passes
+> all five checks. `tasks/httpx-crc-decoder` has its environment, prompt and
+> behaviour tests but no reference solution yet, so it cannot be graded and is
+> not in the benchmark manifest.
+>
+> What is missing is the evidence. No agent trials have been run — the
+> agent-execution half of the runner has not been exercised against a real
+> credential, and no transcripts have been read. Every score here comes from
+> grading reference solutions and deliberate cheats, which validates the
+> grader, not the model. **Nothing here is a measurement of an agent yet.**
 
 ## Layout
 
@@ -151,7 +159,8 @@ pilot until there are at least ten varied tasks.
 
 ## Licensing
 
-The toolkit is this repository's own work. Each task vendors an upstream
-codebase at a pinned commit and records its license in `task.toml`;
-`tasks/httpx-auth-flow` uses [encode/httpx](https://github.com/encode/httpx)
-under BSD-3-Clause.
+The toolkit is this repository's own work, under the MIT license in
+[LICENSE](LICENSE). No upstream source is vendored here: each task's
+`Dockerfile` fetches the codebase at a pinned commit at build time and records
+its license in `task.toml`. Both current tasks use
+[encode/httpx](https://github.com/encode/httpx) under BSD-3-Clause.

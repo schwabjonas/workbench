@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Grader entrypoint for httpx-auth-flow.
+# Grader entrypoint for httpx-crc-decoder.
 #
 # Contract with the shared code:
 #   cwd          /grader
